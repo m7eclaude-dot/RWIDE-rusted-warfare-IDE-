@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RWIDE</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong class="logo">RW<span>IDE</span></strong>
+  <select id="mods" aria-label="Mod"></select>
+  <button id="newMod">New mod</button>
+  <button id="importMod">Import .rwmod</button>
+  <button id="exportMod">Export .rwmod</button>
+  <input type="file" id="importFile" accept=".rwmod,.zip" hidden>
+  <nav id="tabs"></nav>
+  <span id="aiState"></span>
+</header>
+<main>
+  <aside>
+    <div class="row"><button id="newFile">New file</button><button id="delFile">Delete</button></div>
+    <ul id="tree"></ul>
+  </aside>
+  <section id="view-editor" class="view">
+    <div class="row">
+      <strong id="fileName">No file open</strong>
+      <button id="save">Save (Ctrl+S)</button>
+      <button id="aiFix">Fix with AI</button>
+    </div>
+    <div id="editorBox">
+      <pre id="gutter" aria-hidden="true"></pre>
+      <div id="codeBox">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" wrap="off" aria-label="Code"></textarea>
+        <ul id="complete" hidden></ul>
+      </div>
+      <div id="preview" hidden></div>
+    </div>
+    <div id="docLine"></div>
+    <ul id="problems"></ul>
+  </section>
+
+  <section id="view-unit" class="view" hidden>
+    <h2>Unit wizard</h2>
+    <p>Creates the .ini, sprites, wreck, turret and firing sound together.</p>
+    <div class="row">
+      <input id="idea" placeholder="Describe a unit and let the AI pick the stats">
+      <button id="aiDesign">Design with AI</button>
+    </div>
+    <div class="grid" id="unitForm"></div>
+    <button id="makeUnit" class="primary">Create unit</button>
+  </section>
+
+  <section id="view-sprites" class="view" hidden>
+    <h2>Sprite generator</h2>
+    <div class="grid" id="spriteForm"></div>
+    <div class="row"><button id="genSprite" class="primary">Generate</button><button id="rollSprite">New variation</button><button id="saveSprite">Save into mod</button></div>
+    <div id="spriteOut" class="gallery"></div>
+  </section>
+
+  <section id="view-pixel" class="view" hidden>
+    <h2>Pixel editor</h2>
+    <div class="row">
+      <label>Tool <select id="pxTool"><option>pencil</option><option>eraser</option><option>fill</option><option>picker</option></select></label>
+      <label>Colour <input type="color" id="pxColour" value="#00c800"></label>
+      <label>Width <input type="number" id="pxW" value="40" min="4" max="256"></label>
+      <label>Height <input type="number" id="pxH" value="40" min="4" max="256"></label>
+      <label><input type="checkbox" id="pxMirror" checked> Mirror</label>
+      <button id="pxNew">New</button><button id="pxUndo">Undo</button><button id="pxSave">Save as PNG</button>
+    </div>
+    <p>Pure green pixels take the team colour in game. Open a PNG from the file list to edit it.</p>
+    <canvas id="pixel"></canvas>
+  </section>
+
+  <section id="view-projectile" class="view" hidden>
+    <h2>Projectile generator</h2>
+    <div class="grid" id="shotForm"></div>
+    <div class="row"><button id="genShot" class="primary">Generate</button><button id="saveShot">Save image and insert code</button></div>
+    <div id="shotOut" class="gallery"></div>
+    <pre id="shotIni"></pre>
+  </section>
+
+  <section id="view-sfx" class="view" hidden>
+    <h2>SFX generator</h2>
+    <div class="grid" id="sfxForm"></div>
+    <div class="row"><button id="genSfx" class="primary">Play</button><button id="rollSfx">New variation</button><button id="saveSfx">Save into mod</button></div>
+  </section>
+
+  <section id="view-balance" class="view" hidden>
+    <h2>Balance</h2>
+    <p>Value compares health and damage per second against price. Outliers are flagged.</p>
+    <button id="runBalance" class="primary">Analyse mod</button>
+    <table id="balanceTable"></table>
+  </section>
+
+  <section id="view-ai" class="view" hidden>
+    <h2>AI helpers</h2>
+    <div class="row">
+      <label>Role <select id="role"></select></label>
+      <label>Model <select id="model"></select></label>
+      <label><input type="checkbox" id="withFile"> Include open file</label>
+      <button id="clearChat">Clear</button>
+    </div>
+    <div id="chatLog"></div>
+    <div class="row"><textarea id="chatInput" rows="3" placeholder="Ask about your mod (Ctrl+Enter sends)"></textarea><button id="send" class="primary">Send</button></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
