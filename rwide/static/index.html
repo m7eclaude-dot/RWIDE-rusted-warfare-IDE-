@@ -8,18 +8,24 @@
 </head>
 <body>
 <header>
-  <strong class="logo">RW<span>IDE</span></strong>
+  <strong class="logo">RW<span>IDE 0.2 alpha</span></strong>
   <select id="mods" aria-label="Mod"></select>
   <button id="newMod">New mod</button>
+  <button id="newFolder">New folder</button>
   <button id="importMod">Import .rwmod</button>
   <button id="exportMod">Export .rwmod</button>
+  <button id="updateBtn">Check updates</button>
+  <button id="javaDesign">Java design</button>
   <input type="file" id="importFile" accept=".rwmod,.zip" hidden>
   <nav id="tabs"></nav>
+  <button id="javaTab" class="on" data-tab="java">Java</button>
+  <button id="vscodeTab" data-tab="vscode">VSCode</button>
   <span id="aiState"></span>
+  <span id="version">v0.2 α</span>
 </header>
 <main>
   <aside>
-    <div class="row"><button id="newFile">New file</button><button id="delFile">Delete</button></div>
+    <div class="row"><button id="newFile">New file</button><button id="newFolder">New folder</button><button id="delFile">Delete</button></div>
     <ul id="tree"></ul>
   </aside>
   <section id="view-editor" class="view">
@@ -62,7 +68,7 @@
   <section id="view-pixel" class="view" hidden>
     <h2>Pixel editor</h2>
     <div class="row">
-      <label>Tool <select id="pxTool"><option>pencil</option><option>eraser</option><option>fill</option><option>picker</option></select></label>
+      <label>Tool <select id="pxTool"><option>pencil</option><option>eraser</option><option>fill</option><option>picker</option><option>bg-remover</option></select></label>
       <label>Colour <input type="color" id="pxColour" value="#00c800"></label>
       <label>Width <input type="number" id="pxW" value="40" min="4" max="256"></label>
       <label>Height <input type="number" id="pxH" value="40" min="4" max="256"></label>
@@ -99,11 +105,25 @@
     <div class="row">
       <label>Role <select id="role"></select></label>
       <label>Model <select id="model"></select></label>
+      <label>Built-in <select id="builtinMode"><option value="off">Off</option><option value="basic">Basic</option><option value="full">Full knowledge</option></select></label>
       <label><input type="checkbox" id="withFile"> Include open file</label>
       <button id="clearChat">Clear</button>
     </div>
     <div id="chatLog"></div>
     <div class="row"><textarea id="chatInput" rows="3" placeholder="Ask about your mod (Ctrl+Enter sends)"></textarea><button id="send" class="primary">Send</button></div>
+  </section>
+  <section id="view-java" class="view" hidden>
+    <h2>Java design</h2>
+    <div class="row"><textarea id="javaCode" rows="10" placeholder="Java unit design (see comments for syntax)..."></textarea></div>
+    <div class="row"><button id="compileJava">Compile to INI</button><button id="exportJava">Export as .rwmod</button></div>
+    <div id="javaOut"></div>
+    <div class="row"><i>Syntax: Key: value pairs inside [sections]. Comments start with #. Whole lines only.</i></div>
+  </section>
+  <section id="view-vscode" class="view" hidden>
+    <h2>VSCode connection</h2>
+    <div class="row"><label>Workspace <input type="text" id="vscodeWorkspace" value="C:/projects"></label></div>
+    <div class="row"><button id="connectVSCode">Connect to VSCode</button><button id="openVSCode">Open VSCode</button></div>
+    <div id="vscodeOut"></div>
   </section>
 </main>
 <div id="toast" role="status"></div>

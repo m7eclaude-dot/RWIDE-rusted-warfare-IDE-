@@ -131,7 +131,7 @@ function paint() {
     if (t.startsWith("#")) return `<span class="com">${safe}</span>`;
     if (t.startsWith("[")) return `<span class="sec">${safe}</span>`;
     const m = line.match(/^([^:]+:)(.*)$/);
-    return m ? `<span class="key">${escapeHtml(m[1])}</span><span class="val">${escapeHtml(m[2])}</span>` : safe;
+    return m ? `<span class="key" style="color:var(--key)">${escapeHtml(m[1])}</span><span class="val" style="color:var(--val)">${escapeHtml(m[2])}</span>` : `<span class="comment" style="color:var(--comment)">${safe}</span>`;
   }).join("\n") + "\n\n";
   $("gutter").textContent = lines.map((_, i) => i + 1).join("\n") + "\n\n";
   sync();
@@ -205,11 +205,105 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
 
+// ---------- Java design ----------
+function javaSyntaxHelp() {
+  return [
+    "Key: value      - INI key-value pair",
+    "Section: [name] - Section header (core, graphics, attack, etc.)",
+    "Comment: # comment - Whole line comment",
+    "Boolean: true/false",
+    "Number: integer or float",
+    "Enum: choice from allowed set",
+    "",
+    "Example unit:",
+    "// A tank unit",
+    "[core]",
+    "name: my_tank",
+    "displayText: My Tank",
+    "price: 500",
+    "maxHp: 320",
+    "[graphics]",
+    "image: my_tank.png",
+    "teamColoringMode: pureGreen",
+    "[attack]",
+    "canAttack: true",
+    "maxAttackRange: 140",
+    "shootDelay: 75"
+  ];
+}
+function compileJava() {
+  const code = $("javaCode").value;
+  const lines = code.split("\n");
+  const sections = {};
+  let currentSection = null;
+  const errors = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || line.startsWith("//")) continue;
+    if (line.startsWith("#")) { errors.push({line: i+1, message: "Comments must be whole lines, not after values"}); continue; }
+    const sectionMatch = line.match(/^\\s*\\[([^\\]]+)\\]$/);
+    if (sectionMatch) {
+      currentSection = sectionMatch[1];
+      sections[currentSection] = [];
+      continue;
+    }
+    const kvMatch = line.match(/^([^:]+):(.*)$/);
+    if (kvMatch && currentSection) {
+      const key = kvMatch[1].trim();
+      const val = kvMatch[2].trim();
+      sections[currentSection].push({key, val});
+    } else if (kvMatch) {
+      errors.push({line: i+1, message: `Key outside section: ${line}`});
+    }
+  }
+  // Build INI text
+  let ini = "";
+  for (const [sec, entries] of Object.entries(sections)) {
+    ini += `\n[${sec}]\n`;
+    for (const {key, val} of entries) {
+      ini += `${key}: ${val}\n`;
+    }
+  }
+  // Validate with checker
+  try {
+    const { data } = await api("check", { mod, path: "", text: ini });
+    const problems = Object.values(data.report).flat();
+    if (problems.length > 0) {
+      const problemList = problems.slice(0, 50).map(p => `${p.path}:${p.line} ${p.message}`).join("\n");
+      $("javaOut").innerHTML = `<pre style="color:red">Errors found:\n${problemList}</pre>`;
+    } else {
+      $("javaOut").innerHTML = `<pre style="color:green">Valid INI generated!${ini}</pre>`;
+    }
+  } catch (e) {
+    $("javaOut").innerHTML = `<pre style="color:red">${e.message}</pre>`;
+  }
+}
+function connectVSCode() {
+  const ws = $("vscodeWorkspace").value;
+  if (!ws) return toast("Enter workspace path");
+  fetch("/api/vscode_connect", {
+    method: "POST",
+    headers: { "X-Token": token, "Content-Type": "application/json" },
+    body: JSON.stringify({ workspace: ws })
+  }).then(r => r.json()).then(d => {
+    if (d.ok) toast("VSCode connection initiated: " + d.addr);
+    else toast("Error: " + (d.error||"unknown"));
+  }).catch(e => toast("VSCode connect failed: " + e.message));
+}
+function openVSCode() {
+  const ws = $("vscodeWorkspace").value;
+  if (!ws) return toast("Enter workspace path");
+  const url = `vscode://file/${ws}`;
+  window.open(url, "_blank").focus();
+}
+
 // ---------- tabs and forms ----------
-const TABS = { editor: "Editor", unit: "Unit wizard", sprites: "Sprites", pixel: "Pixel editor", projectile: "Projectiles", sfx: "SFX", balance: "Balance", ai: "AI" };
+const TABS = { editor: "Editor", unit: "Unit wizard", sprites: "Sprites", pixel: "Pixel editor", projectile: "Projectiles", sfx: "SFX", balance: "Balance", ai: "AI", java: "Java design" };
 function show(name) {
   for (const id in TABS) $("view-" + id).hidden = id !== name;
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
+  if (name === "java") compileJava();
+  if (name === "vscode") {}
 }
 function form(id, fields) {
   $(id).replaceChildren(...fields.map(([name, value, choices]) => {
@@ -349,6 +443,8 @@ async function aiStatus() {
 // ---------- wiring ----------
 on("mods", async () => { if (!keepChanges()) return ($("mods").value = mod); mod = $("mods").value; file = ""; dirty = false; $("code").value = ""; paint(); await loadTree(); }, "change");
 on("newMod", async () => { const title = prompt("Mod name"); if (title && keepChanges()) { dirty = false; file = ""; const r = await api("mods", { title }); await loadMods(r.mod); } });
+on("javaTab", async () => { show("java"); });
+on("vscodeTab", async () => { show("vscode"); });
 on("importMod", () => $("importFile").click());
 on("importFile", async () => {
   const picked = $("importFile").files[0];
@@ -360,6 +456,7 @@ on("importFile", async () => {
 }, "change");
 on("exportMod", async () => { needMod(); await save(); const r = await api("pack", { mod }); toast(`Exported to ${r.path}` + (r.errors ? ` — warning: ${r.errors} error(s) still in the mod` : "")); });
 on("newFile", async () => { needMod(); const path = askName("File path (for example units/tank/tank.ini)", "units/new/new.ini"); if (!path) return; await write(path, textB64("[core]\n"), true); await loadTree(); await openFile(path); });
+on("newFolder", async () => { needMod(); const name = askName("Folder name", "new_folder"); if (!name) return; const path = `units/${name}`; await api("file", { mod, path, new: true }); await loadTree(); await openFile(path); });
 on("delFile", async () => { if (!file || !confirm("Delete " + file + "?")) return; await api("delete", { mod, path: file }); file = ""; dirty = false; $("code").value = ""; paint(); $("fileName").textContent = "No file open"; await loadTree(); });
 on("save", save);
 on("aiFix", async () => {
@@ -398,34 +495,21 @@ on("genSfx", playSfx);
 on("rollSfx", async () => { seeds.sfx++; await playSfx(); });
 on("saveSfx", async () => { needMod(); const data = await playSfx(); const name = askName("Save as (no extension)", "sounds/" + read("sfxForm").kind); if (name) await saveNew(name + ".wav", data); });
 on("pxNew", () => { setCanvas(Math.min(256, +$("pxW").value || 40), Math.min(256, +$("pxH").value || 40)); pixelPath = "new_sprite.png"; });
-on("pxUndo", () => { const last = undo.pop(); if (last) ctx.putImageData(last, 0, 0); });
-on("pxSave", async () => { needMod(); const path = askName("Save as", pixelPath); if (path) await saveNew(path.endsWith(".png") ? path : path + ".png", canvas.toDataURL("image/png").split(",")[1]); });
-on("runBalance", async () => {
-  needMod();
-  const { units } = await api("balance" + q({ mod }));
-  const cols = ["name", "price", "hp", "dps", "range", "value", "verdict"];
-  $("balanceTable").replaceChildren(el("tr", {}, ...cols.map(c => el("th", { textContent: c }))),
-    ...units.map(u => el("tr", {}, ...cols.map(c => el("td", { textContent: u[c] })))));
-});
-on("send", send);
-on("chatInput", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("send").click(); } }, "keydown");
-on("clearChat", () => { history_ = []; $("chatLog").replaceChildren(); });
-
-(async () => {
-  for (const [id, label] of Object.entries(TABS)) {
-    const b = el("button", { textContent: label });
-    b.dataset.tab = id;
-    b.onclick = () => { show(id); if (id === "ai") aiStatus().catch(e => toast(e.message)); };
-    $("tabs").append(b);
+on("pxTool", async e => {
+  const tool = $("pxTool").value;
+  if (tool === "bg-remover") {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = img.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const alpha = data[i + 3];
+      if (alpha < 128) {
+        data[i] = 0;      // R
+        data[i + 1] = 0;  // G
+        data[i + 2] = 0;  // B
+        data[i + 3] = 0;  // A - make transparent black
+      }
+    }
+    ctx.putImageData(img, 0, 0);
   }
-  show("editor");
-  [schema, options] = await Promise.all([api("schema"), api("options")]);
-  form("unitForm", UNIT_FIELDS());
-  form("spriteForm", [["kind", "tank", options.kinds], ["style", "military", options.styles], ["size", 40], ["barrels", 1]]);
-  form("shotForm", [["name", "custom"], ["kind", "shell", options.projectiles], ["shot", "shell", options.shots], ["colour", "#ffbe3c"], ["size", 16], ["damage", 30], ["area", 0]]);
-  form("sfxForm", [["kind", "cannon", options.sounds], ["pitch", 1], ["length", 1]]);
-  $("unitForm").querySelector("[name=archetype]").onchange = e => fillUnit({ area: 0, ...options.archetypes[e.target.value] });
-  setCanvas(40, 40);
-  await loadMods();
-  await aiStatus();
-})().catch(e => toast(e.message));
+});
+

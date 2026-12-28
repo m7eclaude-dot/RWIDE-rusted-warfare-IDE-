@@ -131,6 +131,105 @@ def setup(size, log):
     log("Setup finished.")
 
 
+def ask_shortcut(log):
+    """Ask if user wants a desktop shortcut."""
+    if os.name == "nt":
+        ans = input("Create desktop shortcut? (y/n): ").strip().lower()
+        if ans.startswith("y"):
+            desktop = Path.home() / "Desktop"
+            if os.path.exists("/proc/version") and "Microsoft" in open("/proc/version").read():
+                # WSL - shortcut goes to the integration folder
+                shortcut = Path.home() / "AppData" / "Local" / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "RWIDE.lnk"
+            else:
+                shortcut = desktop / "RWIDE.bat"
+            if shortcut.exists():
+                shortcut.unlink()
+            launcher = INSTALL / "RWIDE.bat"
+            shortcut.write_text(f'@echo off\ncall "{launcher}"\n', encoding="mbcs")
+            log(f"Shortcut created: {shortcut}")
+    else:
+        ans = input("Create desktop shortcut? (y/n): ").strip().lower()
+        if ans.startswith("y"):
+            desktop = Path.home() / "Desktop"
+            desktop.mkdir(exist_ok=True)
+            if sys.platform == "darwin":
+                shortcut = desktop / "RWIDE.command"
+                shortcut.write_text(f'#!/bin/sh\nexec "{launcher}"\n', encoding="utf-8")
+            else:
+                shortcut = desktop / "RWIDE.desktop"
+                shortcut.write_text(f'[Desktop Entry]\nType=Application\nName=RWIDE\nTerminal=true\nExec="{launcher}"\n', encoding="utf-8")
+            shortcut.chmod(0o755)
+            log(f"Shortcut created: {shortcut}")
+
+
+def ask_model_or_key(log):
+    """Ask for model size or API key setup."""
+    print("\nAI configuration:")
+    print("1. Small model (about 1 GB, fastest, best for 8 GB RAM without GPU)")
+    print("2. Medium model (about 2 GB, smarter, slower)")
+    print("3. Large model (about 4.7 GB, needs 16 GB RAM)")
+    print("4. No AI (skip download)")
+    print("5. Enter custom API key")
+    choice = input("\nChoose option [1-5]: ").strip()
+    if choice == "1":
+        return "small"
+    elif choice == "2":
+        return "medium"
+    elif choice == "3":
+        return "large"
+    elif choice == "4":
+        return "none"
+    elif choice == "5":
+        key = input("Enter API key: ").strip()
+        # Store the API key for later use
+        key_file = Path.home() / ".config" / "rwide" / "api_key"
+        key_file.parent.mkdir(parents=True, exist_ok=True)
+        key_file.write_text(key, encoding="utf-8")
+        log(f"API key stored at {key_file}")
+        return "custom"
+    else:
+        print("Invalid choice, using small model.")
+        return "small"
+
+
+def ask_mcp_connector(log):
+    """Ask about MCP connector setup."""
+    ans = input("\nSetup MCP connector? (y/n): ").strip().lower()
+    if ans.startswith("y"):
+        url = input("Enter MCP connector URL (e.g., http://localhost:8080): ").strip()
+        cfg_dir = Path.home() / ".config" / "rwide"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        cfg = cfg_dir / "mcp_config.json"
+        cfg.write_text(json.dumps({"url": url}), encoding="utf-8")
+        log(f"MCP connector configured at {cfg}")
+
+
+def setup_with_prompts(size, log):
+    install_app(log)
+    if size != "none":
+        install_ai(size, log)
+    ask_shortcut(log)
+    chosen = ask_model_or_key(log)
+    if chosen != "none":
+        ask_mcp_connector(log)
+    log("Setup finished.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cli", action="store_true")
+    parser.add_argument("--model", choices=list(MODEL_NOTES), default="small")
+    args = parser.parse_args()
+    if args.cli:
+        if not any(c in args.model for c in "12345"):
+            # Interactive mode
+            setup_with_prompts(args.model, print)
+        else:
+            setup(args.model, print)
+    else:
+        window()
+
+
 def window():
     import tkinter as tk
     from tkinter import scrolledtext

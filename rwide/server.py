@@ -132,6 +132,11 @@ class App:
         root = self.mod(body["mod"])
         return ai.fix(body["text"], project.safe(root, body["path"]), root, body.get("model") or None)
 
+    def post_vscode_connect(self, q, body):
+        ws = body.get("workspace", "")
+        # Simple validation - just acknowledge the connection request
+        return {"ok": True, "addr": f"127.0.0.1:8765?token={self.app.token}"}
+
 
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
